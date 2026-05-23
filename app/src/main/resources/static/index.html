@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ассистент по базе знаний</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+    <header class="header">
+        <h1>🔍 Ассистент по базе знаний</h1>
+        <p class="subtitle">Задайте вопрос — получите ответ из вашей вики со ссылками на источники</p>
+        <div class="privacy-notice">
+            🔒 Данные не покидают ваш контур. Качество ответов зависит от структуры вики — на внедрении мы это дотюним.
+        </div>
+    </header>
+
+    <div class="main">
+        <aside class="sidebar">
+            <div class="card">
+                <h3>Статус индексации</h3>
+                <div id="index-status" class="status-badge status-idle">Инициализация…</div>
+                <div id="index-stats" class="stats-text"></div>
+                <button id="btn-reindex" class="btn btn-secondary" onclick="reindex()">Переиндексировать</button>
+            </div>
+
+            <div class="card">
+                <h3>Источник данных</h3>
+                <div id="active-source" class="source-label">markdown (демо)</div>
+
+                <details class="confluence-panel">
+                    <summary>Подключить Confluence</summary>
+                    <div class="confluence-form">
+                        <label>URL Confluence</label>
+                        <input id="cf-url" type="url" placeholder="https://your.confluence.com">
+                        <label>Тип авторизации</label>
+                        <select id="cf-auth-type">
+                            <option value="basic">Basic Auth (Cloud)</option>
+                            <option value="pat">Personal Access Token (Server/DC)</option>
+                        </select>
+                        <label>Токен / email:token</label>
+                        <input id="cf-token" type="password" placeholder="email:api_token или PAT">
+                        <label>Пространства (через запятую, пусто = все)</label>
+                        <input id="cf-spaces" type="text" placeholder="SPACE1, SPACE2">
+                        <button class="btn btn-primary" onclick="connectConfluence()">Применить и переиндексировать</button>
+                        <div id="cf-error" class="error-msg" style="display:none"></div>
+                    </div>
+                </details>
+
+                <details class="upload-panel">
+                    <summary>Загрузить HTML-экспорт</summary>
+                    <div class="upload-form">
+                        <input id="export-file" type="file" accept=".zip,.html">
+                        <button class="btn btn-primary" onclick="uploadExport()">Загрузить и переиндексировать</button>
+                        <div id="upload-error" class="error-msg" style="display:none"></div>
+                    </div>
+                </details>
+            </div>
+        </aside>
+
+        <div class="chat-area">
+            <div id="messages" class="messages"></div>
+            <div class="input-area">
+                <textarea id="input" placeholder="Задайте вопрос по базе знаний…" rows="2"
+                    onkeydown="handleKey(event)"></textarea>
+                <button id="btn-send" class="btn btn-primary" onclick="sendMessage()">Отправить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

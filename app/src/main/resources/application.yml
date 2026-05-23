@@ -1,0 +1,31 @@
+server:
+  port: 8080
+
+spring:
+  jackson:
+    default-property-inclusion: non_null
+
+app:
+  ollama:
+    base-url: ${OLLAMA_URL:http://localhost:11434}
+    chat-model: ${CHAT_MODEL:qwen2.5:7b-instruct}
+    embedding-model: ${EMBED_MODEL:bge-m3}
+  source:
+    type: ${SOURCE_TYPE:markdown}
+    markdown-path: ${WIKI_PATH:/data/sample-wiki}
+    confluence:
+      base-url: ${CONFLUENCE_URL:}
+      auth-type: ${CONFLUENCE_AUTH:basic}
+      credential: ${CONFLUENCE_TOKEN:}
+      space-keys: ${CONFLUENCE_SPACES:}
+  index:
+    chunk-size: ${CHUNK_SIZE:800}
+    chunk-overlap: ${CHUNK_OVERLAP:100}
+    top-k: ${TOP_K:6}
+  chat:
+    history-window: 6
+
+logging:
+  level:
+    com.example.wiki: INFO
+    dev.langchain4j: WARN
