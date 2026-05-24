@@ -1,6 +1,8 @@
 services:
   ollama:
     image: ollama/ollama
+    profiles:
+      - docker-ollama
     ports:
       - "11434:11434"
     volumes:
@@ -11,13 +13,15 @@ services:
     ports:
       - "8080:8080"
     environment:
-      OLLAMA_URL: http://ollama:11434
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:7b-instruct}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
       SOURCE_TYPE: markdown
       WIKI_PATH: /data/sample-wiki
     volumes:
       - ./data:/data
-    depends_on:
-      - ollama
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   ollama: {}
