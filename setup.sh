@@ -4,6 +4,13 @@ set -e
 echo "=== RAG Wiki Assistant Setup ==="
 echo ""
 
+build_app() {
+    echo "Собираю приложение (Maven)…"
+    (cd "$(dirname "$0")/app" && mvn package -DskipTests -q)
+    echo "  ✓ Jar собран"
+    echo ""
+}
+
 CHAT_MODEL="${CHAT_MODEL:-qwen2.5:7b-instruct}"
 EMBED_MODEL="${EMBED_MODEL:-bge-m3}"
 
@@ -31,7 +38,8 @@ if curl -sf http://localhost:11434/api/tags > /dev/null 2>&1; then
     fi
 
     echo ""
-    echo "Собираю и запускаю приложение…"
+    build_app
+    echo "Запускаю приложение…"
     OLLAMA_URL="http://host.docker.internal:11434" \
     CHAT_MODEL="$CHAT_MODEL" \
     EMBED_MODEL="$EMBED_MODEL" \
@@ -47,7 +55,8 @@ else
     docker compose exec ollama ollama pull "$EMBED_MODEL"
 
     echo ""
-    echo "Собираю и запускаю приложение…"
+    build_app
+    echo "Запускаю приложение…"
     docker compose --profile docker-ollama up -d app
 fi
 
