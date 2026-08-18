@@ -151,5 +151,3 @@ curl -s -G "localhost:8080/api/index/search" \
 {"title":"Kafka","spaceKey":"ENG","score":0.850,"text":"Инструкции по работе с Kafka.\n\n..."}
 ```
 
-Подробный разбор того, зачем эти эндпоинты нужны и как с их помощью тюнили `min-score`/`mmr-lambda`
-на реальных данных — в [`docs/rag-internals-deep-dive.md`](docs/rag-internals-deep-dive.md).
