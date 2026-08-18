@@ -10,6 +10,7 @@ app:
     base-url: ${OLLAMA_URL:http://localhost:11434}
     chat-model: ${CHAT_MODEL:qwen2.5:7b-instruct}
     embedding-model: ${EMBED_MODEL:bge-m3}
+    temperature: ${CHAT_TEMPERATURE:0.2}
   source:
     type: ${SOURCE_TYPE:markdown}
     markdown-path: ${WIKI_PATH:/data/sample-wiki}
@@ -18,10 +19,22 @@ app:
       auth-type: ${CONFLUENCE_AUTH:basic}
       credential: ${CONFLUENCE_TOKEN:}
       space-keys: ${CONFLUENCE_SPACES:}
+      server-type: ${CONFLUENCE_SERVER_TYPE:auto}
   index:
     chunk-size: ${CHUNK_SIZE:800}
     chunk-overlap: ${CHUNK_OVERLAP:100}
     top-k: ${TOP_K:6}
+    min-score: ${MIN_SCORE:0.5}
+    mmr-lambda: ${MMR_LAMBDA:0.7}
+    store-type: ${INDEX_STORE_TYPE:file}
+    postgres:
+      host: ${PGVECTOR_HOST:localhost}
+      port: ${PGVECTOR_PORT:5432}
+      database: ${PGVECTOR_DB:rag}
+      user: ${PGVECTOR_USER:rag}
+      password: ${PGVECTOR_PASSWORD:rag}
+      table: ${PGVECTOR_TABLE:rag_embeddings}
+      dimension: ${PGVECTOR_DIMENSION:1024}
   chat:
     history-window: 6
 

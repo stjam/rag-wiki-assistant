@@ -43,7 +43,7 @@ if curl -sf http://localhost:11434/api/tags > /dev/null 2>&1; then
     OLLAMA_URL="http://host.docker.internal:11434" \
     CHAT_MODEL="$CHAT_MODEL" \
     EMBED_MODEL="$EMBED_MODEL" \
-    docker compose up -d app
+    docker compose up -d --build app
 
 else
     echo "Ollama не обнаружена локально — запускаю в Docker."
@@ -57,7 +57,7 @@ else
     echo ""
     build_app
     echo "Запускаю приложение…"
-    docker compose --profile docker-ollama up -d app
+    docker compose --profile docker-ollama up -d --build app
 fi
 
 echo ""

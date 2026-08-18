@@ -71,7 +71,7 @@ public class ConfluenceExportSource implements DocumentSource {
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
                     if (!entry.isDirectory() && entry.getName().endsWith(".html")) {
-                        Path outPath = tempDir.resolve(entry.getName());
+                        Path outPath = safeResolve(tempDir, entry.getName());
                         Files.createDirectories(outPath.getParent());
                         Files.copy(zis, outPath);
                     }
@@ -83,6 +83,20 @@ public class ConfluenceExportSource implements DocumentSource {
             log.error("Ошибка при разархивировании {}: {}", zipFile, e.getMessage());
         }
         return pages;
+    }
+
+    /**
+     * Zip Slip: имя записи в zip-архиве ("../../../etc/cron.d/x" и т.п.) может вывести
+     * resolve() за пределы tempDir и перезаписать произвольный файл на диске. Архив приходит
+     * от пользователя через /api/source/upload-export, так что имени записи доверять нельзя —
+     * нормализуем итоговый путь и проверяем, что он остался внутри tempDir.
+     */
+    Path safeResolve(Path tempDir, String entryName) throws IOException {
+        Path resolved = tempDir.resolve(entryName).normalize();
+        if (!resolved.startsWith(tempDir)) {
+            throw new IOException("Небезопасный путь внутри архива: " + entryName);
+        }
+        return resolved;
     }
 
     private WikiPage parseHtmlFile(File file) {
@@ -111,8 +125,8 @@ public class ConfluenceExportSource implements DocumentSource {
 
     private String extractText(Document doc) {
         Element mainContent = doc.selectFirst("#main-content");
-        if (mainContent != null) return mainContent.text();
+        if (mainContent != null) return HtmlToText.fromHtml(mainContent.outerHtml());
         Element body = doc.body();
-        return body != null ? body.text() : "";
+        return body != null ? HtmlToText.fromHtml(body.outerHtml()) : "";
     }
 }

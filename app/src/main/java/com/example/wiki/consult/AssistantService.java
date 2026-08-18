@@ -10,6 +10,9 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
@@ -21,28 +24,65 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AssistantService {
 
     private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
 
     private final ChatModel chatModel;
+    private final StreamingChatModel streamingChatModel;
     private final RetrievalService retrievalService;
     private final AppProperties props;
-    private final String systemPromptTemplate;
+    private final String systemPromptTemplate=loadSystemPrompt();
 
-    public AssistantService(ChatModel chatModel,
-                            RetrievalService retrievalService,
-                            AppProperties props) throws IOException {
-        this.chatModel = chatModel;
-        this.retrievalService = retrievalService;
-        this.props = props;
-        this.systemPromptTemplate = loadSystemPrompt();
-    }
 
     public ChatResponse ask(String question, List<HistoryMessage> history) {
         RetrievalResult retrieval = retrievalService.retrieve(question);
+        List<ChatMessage> messages = buildMessages(question, history, retrieval.chunks());
 
-        String chunksContext = buildChunksContext(retrieval.chunks());
+        String answer;
+        try {
+            answer = chatModel.chat(messages).aiMessage().text();
+        } catch (Exception e) {
+            log.error("Ошибка LLM: {}", e.getMessage(), e);
+            answer = "Произошла ошибка при обращении к языковой модели. Проверьте, что Ollama запущена.";
+        }
+
+        return new ChatResponse(answer, retrieval.sources());
+    }
+
+    /**
+     * Стриминговая версия: источники отдаются сразу (retrieval уже завершён к этому моменту),
+     * токены — по мере генерации. Колбэки StreamingChatResponseHandler вызываются на фоновом
+     * HTTP-потоке langchain4j, не на потоке вызывающего.
+     */
+    public void askStreaming(String question, List<HistoryMessage> history, StreamCallback callback) {
+        RetrievalResult retrieval = retrievalService.retrieve(question);
+        callback.onSources(retrieval.sources());
+
+        List<ChatMessage> messages = buildMessages(question, history, retrieval.chunks());
+
+        streamingChatModel.chat(messages, new StreamingChatResponseHandler() {
+            @Override
+            public void onPartialResponse(String token) {
+                callback.onToken(token);
+            }
+
+            @Override
+            public void onCompleteResponse(dev.langchain4j.model.chat.response.ChatResponse response) {
+                callback.onComplete();
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                log.error("Ошибка потоковой генерации: {}", error.getMessage(), error);
+                callback.onError(error);
+            }
+        });
+    }
+
+    private List<ChatMessage> buildMessages(String question, List<HistoryMessage> history, List<TextSegment> chunks) {
+        String chunksContext = buildChunksContext(chunks);
         String systemPrompt = systemPromptTemplate
                 .replace("{retrieved_chunks}", chunksContext)
                 .replace("{question}", question);
@@ -61,16 +101,7 @@ public class AssistantService {
             }
         }
         messages.add(UserMessage.from(question));
-
-        String answer;
-        try {
-            answer = chatModel.chat(messages).aiMessage().text();
-        } catch (Exception e) {
-            log.error("Ошибка LLM: {}", e.getMessage(), e);
-            answer = "Произошла ошибка при обращении к языковой модели. Проверьте, что Ollama запущена.";
-        }
-
-        return new ChatResponse(answer, retrieval.sources());
+        return messages;
     }
 
     private String buildChunksContext(List<TextSegment> chunks) {
@@ -88,9 +119,20 @@ public class AssistantService {
         return sb.toString();
     }
 
-    private String loadSystemPrompt() throws IOException {
+    private String loadSystemPrompt()  {
         ClassPathResource resource = new ClassPathResource("prompts/system.txt");
-        return resource.getContentAsString(StandardCharsets.UTF_8);
+        try {
+            return resource.getContentAsString(StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public interface StreamCallback {
+        void onSources(List<Source> sources);
+        void onToken(String token);
+        void onComplete();
+        void onError(Throwable error);
     }
 
     public record ChatResponse(String answer, List<Source> sources) {}

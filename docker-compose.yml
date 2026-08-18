@@ -8,6 +8,21 @@ services:
     volumes:
       - ollama:/root/.ollama
 
+  # Опциональный бэкенд векторного стора. Нужен только при INDEX_STORE_TYPE=postgres —
+  # по умолчанию (file) приложение обходится без него: `docker compose --profile postgres up`.
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles:
+      - postgres
+    environment:
+      POSTGRES_DB: ${PGVECTOR_DB:-rag}
+      POSTGRES_USER: ${PGVECTOR_USER:-rag}
+      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD:-rag}
+    ports:
+      - "${PGVECTOR_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
   app:
     build: ./app
     ports:
@@ -16,8 +31,21 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
       CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:7b-instruct}
       EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
-      SOURCE_TYPE: markdown
-      WIKI_PATH: /data/sample-wiki
+      SOURCE_TYPE: ${SOURCE_TYPE:-markdown}
+      WIKI_PATH: ${WIKI_PATH:-/data/sample-wiki}
+      CONFLUENCE_URL: ${CONFLUENCE_URL:-}
+      CONFLUENCE_TOKEN: ${CONFLUENCE_TOKEN:-}
+      CONFLUENCE_AUTH: ${CONFLUENCE_AUTH:-basic}
+      CONFLUENCE_SPACES: ${CONFLUENCE_SPACES:-}
+      CONFLUENCE_SERVER_TYPE: ${CONFLUENCE_SERVER_TYPE:-auto}
+      INDEX_STORE_TYPE: ${INDEX_STORE_TYPE:-file}
+      PGVECTOR_HOST: ${PGVECTOR_HOST:-postgres}
+      PGVECTOR_PORT: ${PGVECTOR_PORT:-5432}
+      PGVECTOR_DB: ${PGVECTOR_DB:-rag}
+      PGVECTOR_USER: ${PGVECTOR_USER:-rag}
+      PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD:-rag}
+      PGVECTOR_TABLE: ${PGVECTOR_TABLE:-rag_embeddings}
+      PGVECTOR_DIMENSION: ${PGVECTOR_DIMENSION:-1024}
     volumes:
       - ./data:/data
     extra_hosts:
@@ -25,3 +53,4 @@ services:
 
 volumes:
   ollama: {}
+  pgdata: {}

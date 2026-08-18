@@ -4,11 +4,12 @@ import com.example.wiki.config.AppProperties;
 import com.example.wiki.model.WikiPage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.jsoup.Jsoup;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -21,6 +22,7 @@ import java.util.Base64;
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class ConfluenceApiSource implements DocumentSource {
 
     private static final Logger log = LoggerFactory.getLogger(ConfluenceApiSource.class);
@@ -34,16 +36,14 @@ public class ConfluenceApiSource implements DocumentSource {
     private volatile String overrideAuthType;
     private volatile String overrideCredential;
     private volatile List<String> overrideSpaceKeys;
+    private volatile String overrideServerType;
 
-    public ConfluenceApiSource(AppProperties props) {
-        this.props = props;
-    }
-
-    public void configure(String baseUrl, String authType, String credential, List<String> spaceKeys) {
+    public void configure(String baseUrl, String authType, String credential, List<String> spaceKeys, String serverType) {
         this.overrideBaseUrl = baseUrl;
         this.overrideAuthType = authType;
         this.overrideCredential = credential;
         this.overrideSpaceKeys = spaceKeys;
+        this.overrideServerType = serverType;
     }
 
     @Override
@@ -57,20 +57,27 @@ public class ConfluenceApiSource implements DocumentSource {
         String authType = overrideAuthType != null ? overrideAuthType : props.getSource().getConfluence().getAuthType();
         String credential = overrideCredential != null ? overrideCredential : props.getSource().getConfluence().getCredential();
         List<String> spaceKeys = overrideSpaceKeys != null ? overrideSpaceKeys : props.getSource().getConfluence().getSpaceKeys();
+        String serverType = overrideServerType != null ? overrideServerType : props.getSource().getConfluence().getServerType();
 
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalStateException("CONFLUENCE_URL не задан");
         }
 
+        String apiPath = resolveApiPath(baseUrl, serverType);
+        log.info("Confluence server type: {} → API path: {}", serverType, apiPath);
+
         RestClient client = buildClient(baseUrl, authType, credential);
         List<WikiPage> pages = new ArrayList<>();
 
         if (spaceKeys == null || spaceKeys.isEmpty()) {
-            spaceKeys = loadAllSpaceKeys(client, baseUrl);
+            spaceKeys = loadAllSpaceKeys(client, baseUrl, apiPath);
+            if (spaceKeys.isEmpty()) {
+                throw new IllegalStateException("Не найдено ни одного пространства Confluence. Укажите CONFLUENCE_SPACES явно.");
+            }
         }
 
         for (String spaceKey : spaceKeys) {
-            pages.addAll(loadSpace(client, baseUrl, spaceKey));
+            pages.addAll(loadSpace(client, baseUrl, apiPath, spaceKey));
         }
 
         log.info("ConfluenceApiSource: загружено {} страниц", pages.size());
@@ -78,15 +85,28 @@ public class ConfluenceApiSource implements DocumentSource {
     }
 
     public void testConnection(String baseUrl, String authType, String credential) {
+        String serverType = props.getSource().getConfluence().getServerType();
+        String apiPath = resolveApiPath(baseUrl, serverType);
         RestClient client = buildClient(baseUrl, authType, credential);
         try {
             client.get()
-                    .uri(baseUrl + "/wiki/rest/api/space?limit=1")
+                    .uri(baseUrl + apiPath + "/space?limit=1")
                     .retrieve()
                     .toBodilessEntity();
         } catch (HttpClientErrorException e) {
             throw new RuntimeException("Ошибка подключения к Confluence: " + e.getStatusCode() + " " + e.getMessage());
         }
+    }
+
+    private String resolveApiPath(String baseUrl, String serverType) {
+        if ("server".equalsIgnoreCase(serverType) || "dc".equalsIgnoreCase(serverType)) {
+            return "/rest/api";
+        }
+        if ("cloud".equalsIgnoreCase(serverType)) {
+            return "/wiki/rest/api";
+        }
+        // auto: detect by URL — atlassian.net is Cloud, everything else is Server/DC
+        return baseUrl.contains("atlassian.net") ? "/wiki/rest/api" : "/rest/api";
     }
 
     private RestClient buildClient(String baseUrl, String authType, String credential) {
@@ -108,11 +128,11 @@ public class ConfluenceApiSource implements DocumentSource {
         return "Basic " + Base64.getEncoder().encodeToString(credential.getBytes(StandardCharsets.UTF_8));
     }
 
-    private List<String> loadAllSpaceKeys(RestClient client, String baseUrl) {
+    private List<String> loadAllSpaceKeys(RestClient client, String baseUrl, String apiPath) {
         List<String> keys = new ArrayList<>();
         try {
             String response = client.get()
-                    .uri(baseUrl + "/wiki/rest/api/space?limit=100")
+                    .uri(baseUrl + apiPath + "/space?limit=100")
                     .retrieve()
                     .body(String.class);
             JsonNode root = objectMapper.readTree(response);
@@ -121,18 +141,19 @@ public class ConfluenceApiSource implements DocumentSource {
             }
         } catch (Exception e) {
             log.error("Не удалось получить список пространств: {}", e.getMessage());
+            throw new RuntimeException("Не удалось получить список пространств Confluence", e);
         }
         return keys;
     }
 
-    private List<WikiPage> loadSpace(RestClient client, String baseUrl, String spaceKey) {
+    private List<WikiPage> loadSpace(RestClient client, String baseUrl, String apiPath, String spaceKey) {
         List<WikiPage> pages = new ArrayList<>();
         int start = 0;
         boolean hasMore = true;
 
         while (hasMore) {
-            String url = String.format("%s/wiki/rest/api/content?spaceKey=%s&expand=body.storage,version,space&limit=%d&start=%d",
-                    baseUrl, spaceKey, PAGE_LIMIT, start);
+            String url = String.format("%s%s/content?spaceKey=%s&expand=body.storage,version,space&limit=%d&start=%d",
+                    baseUrl, apiPath, spaceKey, PAGE_LIMIT, start);
             try {
                 String response = fetchWithRetry(client, url);
                 JsonNode root = objectMapper.readTree(response);
@@ -162,7 +183,13 @@ public class ConfluenceApiSource implements DocumentSource {
         Exception last = null;
         for (int i = 0; i < MAX_RETRIES; i++) {
             try {
-                return client.get().uri(url).retrieve().body(String.class);
+                ResponseEntity<String> response = client.get().uri(url).retrieve().toEntity(String.class);
+                String body = response.getBody();
+                if (body == null || body.isBlank()) {
+                    log.warn("Confluence вернул пустой ответ: status={}, url={}", response.getStatusCode(), url);
+                    throw new RuntimeException("Confluence вернул пустое тело ответа (status " + response.getStatusCode() + ") для " + url);
+                }
+                return body;
             } catch (HttpClientErrorException e) {
                 if (e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403) {
                     throw new RuntimeException("Ошибка авторизации Confluence: " + e.getStatusCode());
@@ -184,13 +211,13 @@ public class ConfluenceApiSource implements DocumentSource {
             String id = page.path("id").asText();
             String title = page.path("title").asText();
             String spaceKey = page.path("space").path("key").asText("unknown");
-            String html = page.path("body").path("storage").path("value").asText("");
+            String storageHtml = page.path("body").path("storage").path("value").asText("");
             String webui = page.path("_links").path("webui").asText("");
             String url = baseUrl + webui;
             String whenStr = page.path("version").path("when").asText(null);
             Instant lastModified = whenStr != null ? Instant.parse(whenStr) : Instant.now();
 
-            String text = Jsoup.clean(html, org.jsoup.safety.Safelist.none());
+            String text = HtmlToText.fromConfluenceStorage(storageHtml);
             if (text.isBlank()) {
                 return null;
             }

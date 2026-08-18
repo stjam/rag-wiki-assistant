@@ -11,25 +11,6 @@ body {
 
 .app { display: flex; flex-direction: column; height: 100vh; }
 
-.header {
-    background: #1a1a2e;
-    color: white;
-    padding: 16px 24px;
-    flex-shrink: 0;
-}
-
-.header h1 { font-size: 1.4rem; font-weight: 600; }
-.header .subtitle { font-size: 0.85rem; color: #a0aec0; margin-top: 4px; }
-
-.privacy-notice {
-    margin-top: 8px;
-    font-size: 0.78rem;
-    background: #2d3748;
-    border-radius: 6px;
-    padding: 6px 12px;
-    color: #90cdf4;
-}
-
 .main {
     display: flex;
     flex: 1;
@@ -38,28 +19,108 @@ body {
 }
 
 .sidebar {
-    width: 300px;
+    width: 280px;
     flex-shrink: 0;
-    padding: 16px;
-    overflow-y: auto;
     border-right: 1px solid #e2e8f0;
     background: white;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    min-height: 0;
 }
 
-.card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+.source-block {
+    flex-shrink: 0;
+    padding: 14px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.source-block-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.btn-icon {
+    border: none;
+    background: #e2e8f0;
+    color: #4a5568;
+    border-radius: 6px;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.btn-icon:hover:not(:disabled) { background: #cbd5e0; }
+.btn-icon:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.history-block {
+    flex: 1;
+    min-height: 0;
     padding: 14px;
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 
-.card h3 { font-size: 0.85rem; text-transform: uppercase; color: #718096; letter-spacing: 0.05em; }
+.history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.history-header h3 { font-size: 0.85rem; text-transform: uppercase; color: #718096; letter-spacing: 0.05em; }
+
+.session-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.session-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: #4a5568;
+}
+
+.session-item:hover { background: #f1f5f9; }
+.session-item.active { background: #eff6ff; color: #1e40af; font-weight: 500; }
+
+.session-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-delete {
+    border: none;
+    background: transparent;
+    color: #a0aec0;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0 2px;
+    flex-shrink: 0;
+    cursor: pointer;
+    visibility: hidden;
+}
+
+.session-item:hover .session-delete { visibility: visible; }
+.session-delete:hover { color: #dc2626; }
 
 .status-badge {
     display: inline-block;
@@ -131,6 +192,72 @@ input[type="file"] { font-size: 0.82rem; }
 .btn-secondary:hover:not(:disabled) { background: #cbd5e0; }
 
 .error-msg { font-size: 0.8rem; color: #dc2626; margin-top: 4px; }
+
+.debug-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.debug-form label {
+    font-size: 0.78rem;
+    color: #718096;
+    margin-top: 4px;
+}
+
+.debug-form input[type="text"],
+.debug-form input[type="number"] {
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+.debug-row {
+    display: flex;
+    gap: 8px;
+}
+
+.debug-row > div { flex: 1; }
+
+.debug-results {
+    margin-top: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: #4a5568;
+}
+
+.debug-chunk {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: #f8fafc;
+}
+
+.debug-chunk-head {
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 2px;
+}
+
+.debug-chunk-meta {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    margin-bottom: 4px;
+}
+
+.debug-chunk-text {
+    white-space: pre-wrap;
+    line-height: 1.4;
+    color: #475569;
+}
 
 .chat-area {
     flex: 1;

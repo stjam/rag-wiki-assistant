@@ -6,5 +6,6 @@ public record SourceConfig(
         String baseUrl,
         String authType,
         String credential,
-        List<String> spaceKeys
+        List<String> spaceKeys,
+        String serverType
 ) {}
