@@ -71,7 +71,7 @@ docker compose down
 
 Классический RAG:
 ```
-Источник → Jsoup-очистка → Чанкинг → bge-m3 эмбеддинги → InMemoryEmbeddingStore
+Источник → Jsoup-очистка → Чанкинг → bge-m3 эмбеддинги → PgSQL
 Вопрос → bge-m3 → top-6 чанков → qwen2.5 → Ответ + источники
 ```
 
