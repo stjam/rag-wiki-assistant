@@ -8,8 +8,6 @@ services:
     volumes:
       - ollama:/root/.ollama
 
-  # Опциональный бэкенд векторного стора. Нужен только при INDEX_STORE_TYPE=postgres —
-  # по умолчанию (file) приложение обходится без него: `docker compose --profile postgres up`.
   postgres:
     image: pgvector/pgvector:pg16
     profiles:
