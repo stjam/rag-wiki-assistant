@@ -91,7 +91,7 @@ docker compose down
 | `chat-model` | `CHAT_MODEL` | `qwen2.5:7b-instruct` | Модель Ollama для генерации ответа. |
 | `embedding-model` | `EMBED_MODEL` | `bge-m3` | Модель Ollama для построения эмбеддингов чанков и вопроса — должна быть одной и той же для обоих, иначе векторы несравнимы. |
 | `temperature` | `CHAT_TEMPERATURE` | `0.2` | "Креативность" генерации. Для ассистента по базе знаний, где важна точность цитирования, а не выдумывание — держим низко. |
-| `store-type` | `INDEX_STORE_TYPE` | `file` | Бэкенд векторного стора: `file` (`InMemoryEmbeddingStore`, живёт в памяти процесса) или `postgres` (`PgVectorEmbeddingStore`). При любом бэкенде индекс строится заново при каждом старте приложения — простое решение без отдельной логики восстановления. |
+| `store-type` | `INDEX_STORE_TYPE` | `file` | Бэкенд векторного стора: `postgres` (`PgVectorEmbeddingStore`). При любом бэкенде индекс строится заново при каждом старте приложения — простое решение без отдельной логики восстановления. |
 | `postgres.dimension` | `PGVECTOR_DIMENSION` | `1024` | Pазмерность колонки вектора в таблице Postgres, должна совпадать с выходной размерностью `embedding-model` (у `bge-m3` это 1024). При `store-type=file` не используется: `InMemoryEmbeddingStore` не требует размерность заранее, берёт её из того, что вернула модель. |
 
 ## REST API
